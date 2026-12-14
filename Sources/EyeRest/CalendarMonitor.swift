@@ -47,24 +47,18 @@ public final class CalendarMonitor {
             return
         }
         isRequestingAccess = true
-        let storeRef = self.store
-        Task { [weak self] in
-            let granted = await Self.requestEventsAccess(store: storeRef)
-            self?.isRequestingAccess = false
-            self?.lastFetchAt = nil
-            completion(granted)
-        }
-    }
-
-    private nonisolated static func requestEventsAccess(store: EKEventStore) async -> Bool {
-        if #available(macOS 14.0, *) {
-            return (try? await store.requestFullAccessToEvents()) ?? false
-        } else {
-            return await withCheckedContinuation { continuation in
-                store.requestAccess(to: .event) { granted, _ in
-                    continuation.resume(returning: granted)
-                }
+        // EventKit can call back on a background queue. Only pass the result back to the main actor.
+        let finish: @Sendable (Bool, Error?) -> Void = { [weak self] granted, _ in
+            Task { @MainActor [weak self] in
+                self?.isRequestingAccess = false
+                self?.lastFetchAt = nil
+                completion(granted)
             }
+        }
+        if #available(macOS 14.0, *) {
+            store.requestFullAccessToEvents(completion: finish)
+        } else {
+            store.requestAccess(to: .event, completion: finish)
         }
     }
 
