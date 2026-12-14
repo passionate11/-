@@ -7,6 +7,7 @@ TARGET="${ARCH}-apple-macosx13.0"
 BUILD_DIR="$ROOT_DIR/.build/test-core"
 mkdir -p "$BUILD_DIR"
 
+# Bash 3.2 with nounset treats an empty array as unset. Expand it only when populated.
 VFS_FLAGS=()
 CLT_SWIFT_INC="/Library/Developer/CommandLineTools/usr/include/swift"
 if [[ -f "$CLT_SWIFT_INC/module.modulemap" && -f "$CLT_SWIFT_INC/bridging.modulemap" ]]; then
@@ -36,7 +37,7 @@ swiftc \
   -module-name EyeRestCore \
   -swift-version 6 \
   -target "$TARGET" \
-  "${VFS_FLAGS[@]}" \
+  ${VFS_FLAGS[@]+"${VFS_FLAGS[@]}"} \
   "$ROOT_DIR"/Sources/EyeRestCore/*.swift \
   -o "$BUILD_DIR/EyeRestCore.o" \
   -emit-module-path "$BUILD_DIR/EyeRestCore.swiftmodule"
@@ -253,7 +254,7 @@ SWIFT
 swiftc \
   -swift-version 6 \
   -target "$TARGET" \
-  "${VFS_FLAGS[@]}" \
+  ${VFS_FLAGS[@]+"${VFS_FLAGS[@]}"} \
   -I "$BUILD_DIR" \
   -L "$BUILD_DIR" \
   -lEyeRestCore \

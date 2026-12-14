@@ -29,6 +29,7 @@ fi
 
 # Workaround for macOS CommandLineTools upgrades that leave both module.modulemap
 # and bridging.modulemap in /Library/Developer/CommandLineTools/usr/include/swift.
+# Bash 3.2 with nounset treats an empty array as unset. Expand it only when populated.
 VFS_FLAGS=()
 CLT_SWIFT_INC="/Library/Developer/CommandLineTools/usr/include/swift"
 if [[ -f "$CLT_SWIFT_INC/module.modulemap" && -f "$CLT_SWIFT_INC/bridging.modulemap" ]]; then
@@ -59,7 +60,7 @@ swiftc \
   -swift-version 6 \
   -target "$TARGET" \
   -O \
-  "${VFS_FLAGS[@]}" \
+  ${VFS_FLAGS[@]+"${VFS_FLAGS[@]}"} \
   Sources/EyeRestCore/*.swift \
   -o "$ROOT_DIR/.build/swift-core/EyeRestCore.o" \
   -emit-module-path "$ROOT_DIR/.build/swift-core/EyeRestCore.swiftmodule"
@@ -71,7 +72,7 @@ swiftc \
   -swift-version 6 \
   -target "$TARGET" \
   -O \
-  "${VFS_FLAGS[@]}" \
+  ${VFS_FLAGS[@]+"${VFS_FLAGS[@]}"} \
   -I "$ROOT_DIR/.build/swift-core" \
   "$ROOT_DIR/.build/swift-core/libEyeRestCore.a" \
   -framework AppKit \
