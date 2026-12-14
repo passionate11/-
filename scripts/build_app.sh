@@ -11,35 +11,87 @@ VERSION="$(tr -d '[:space:]' < "$ROOT_DIR/VERSION")"
 BUILD_NUMBER="${BUILD_NUMBER:-1}"
 CODESIGN_IDENTITY="${CODESIGN_IDENTITY:--}"
 SKIP_CODESIGN="${SKIP_CODESIGN:-0}"
+ARCH="${ARCH:-$(uname -m)}"
+TARGET="${ARCH}-apple-macosx13.0"
 LOCK_PATH="$ROOT_DIR/.build/build_app.lock"
 
 cd "$ROOT_DIR"
-mkdir -p "$ROOT_DIR/.build"
+rm -rf "$ROOT_DIR/.build/swift-core" "$ROOT_DIR/.build/swift-app"
+mkdir -p "$ROOT_DIR/.build/swift-core" "$ROOT_DIR/.build/swift-app"
 
 if [[ "${ER_BUILD_LOCK_HELD:-0}" != "1" ]]; then
   if command -v lockf >/dev/null 2>&1; then
     exec lockf "$LOCK_PATH" env ER_BUILD_LOCK_HELD=1 "$ROOT_DIR/scripts/build_app.sh" "$@"
   elif command -v flock >/dev/null 2>&1; then
     exec env ER_BUILD_LOCK_HELD=1 flock "$LOCK_PATH" "$ROOT_DIR/scripts/build_app.sh" "$@"
-  else
-    echo "warning: no lockf/flock found; concurrent builds may conflict" >&2
   fi
 fi
 
-clang -fobjc-arc \
-  -mmacosx-version-min=13.0 \
-  -framework Cocoa \
+# Workaround for macOS CommandLineTools upgrades that leave both module.modulemap
+# and bridging.modulemap in /Library/Developer/CommandLineTools/usr/include/swift.
+VFS_FLAGS=()
+CLT_SWIFT_INC="/Library/Developer/CommandLineTools/usr/include/swift"
+if [[ -f "$CLT_SWIFT_INC/module.modulemap" && -f "$CLT_SWIFT_INC/bridging.modulemap" ]]; then
+  mkdir -p "$ROOT_DIR/.build/vfs"
+  : > "$ROOT_DIR/.build/vfs/empty.modulemap"
+  cat > "$ROOT_DIR/.build/vfs/overlay.yaml" <<YAML
+version: 0
+roots:
+  - name: "$CLT_SWIFT_INC"
+    type: directory
+    contents:
+      - name: "module.modulemap"
+        type: file
+        external-contents: "$ROOT_DIR/.build/vfs/empty.modulemap"
+YAML
+  VFS_FLAGS=(
+    -vfsoverlay "$ROOT_DIR/.build/vfs/overlay.yaml"
+    -Xcc -ivfsoverlay -Xcc "$ROOT_DIR/.build/vfs/overlay.yaml"
+  )
+fi
+
+swiftc \
+  -parse-as-library \
+  -emit-module \
+  -emit-object \
+  -whole-module-optimization \
+  -module-name EyeRestCore \
+  -swift-version 6 \
+  -target "$TARGET" \
+  -O \
+  "${VFS_FLAGS[@]}" \
+  Sources/EyeRestCore/*.swift \
+  -o "$ROOT_DIR/.build/swift-core/EyeRestCore.o" \
+  -emit-module-path "$ROOT_DIR/.build/swift-core/EyeRestCore.swiftmodule"
+
+ar rcs "$ROOT_DIR/.build/swift-core/libEyeRestCore.a" "$ROOT_DIR/.build/swift-core/EyeRestCore.o"
+
+swiftc \
+  -parse-as-library \
+  -swift-version 6 \
+  -target "$TARGET" \
+  -O \
+  "${VFS_FLAGS[@]}" \
+  -I "$ROOT_DIR/.build/swift-core" \
+  "$ROOT_DIR/.build/swift-core/libEyeRestCore.a" \
+  -framework AppKit \
+  -framework SwiftUI \
   -framework EventKit \
-  -framework Carbon \
-  -framework QuartzCore \
   -framework UserNotifications \
-  -framework UniformTypeIdentifiers \
-  "Sources/EyeRestObjC/main.m" \
-  -o "$ROOT_DIR/.build/EyeRest"
+  -framework ServiceManagement \
+  -framework CoreGraphics \
+  Sources/EyeRest/*.swift \
+  Sources/EyeRest/Views/*.swift \
+  -o "$ROOT_DIR/.build/swift-app/$APP_NAME"
+
+if otool -L "$ROOT_DIR/.build/swift-app/$APP_NAME" | tail -n +2 | grep -vE '^\s*(/System/Library/|/usr/lib/)'; then
+  echo "error: EyeRest links against non-system dynamic libraries" >&2
+  exit 1
+fi
 
 rm -rf "$APP_DIR"
 mkdir -p "$MACOS_DIR" "$RESOURCES_DIR"
-cp ".build/EyeRest" "$MACOS_DIR/$APP_NAME"
+cp "$ROOT_DIR/.build/swift-app/$APP_NAME" "$MACOS_DIR/$APP_NAME"
 "$ROOT_DIR/scripts/generate_icon.sh" "$RESOURCES_DIR/AppIcon.icns" >/dev/null
 
 cat > "$CONTENTS_DIR/Info.plist" <<'PLIST'
@@ -96,6 +148,7 @@ PLIST
 if [[ "$SKIP_CODESIGN" != "1" ]]; then
   if command -v codesign >/dev/null 2>&1; then
     codesign --force --deep --sign "$CODESIGN_IDENTITY" "$APP_DIR" >/dev/null
+    codesign --verify --deep --strict "$APP_DIR" >/dev/null
   else
     echo "warning: codesign not found; app bundle was left unsigned" >&2
   fi

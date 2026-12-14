@@ -2,6 +2,55 @@
 
 ## main
 
+- v0.2.0 全面重构为模块化 Swift 6 + SwiftUI 原生 macOS 应用（从 12,019 行单文件 Objective-C 精简到约 2,400 行清晰模块），100% 兼容原有 `UserDefaults` 设置、30 天统计历史、JSON 备份与 `songyixia://` 自动化链接。
+- v0.2.0 体验升级：
+  - **多显示器同步遮罩**：全屏休息页与打卡提醒页覆盖所有已连接屏幕（鼠标所在主屏展示交互卡片，副屏展示匹配主题的柔和氛围倒计时），拔插显示器自动贴合。
+  - **提前预告浮窗（Pre-Break Notice）**：到点前 10 秒（可调 5–60 秒）在右上角滑入不抢焦点的毛玻璃倒计时浮窗，可顺手完成手头输入或一键推迟 5 分钟 / 跳过 / 立即开始。
+  - **防误触键盘保护**：休息页弹出前 2 秒自动屏蔽回车 / Esc / 空格，彻底解决打字时弹窗顺手按回车误关休息的问题（鼠标点击按钮立即可用）。
+  - **离座空闲自动感知（Idle Detection）**：通过 `CGEventSource` 检测键鼠无操作（默认 5 分钟），离座时自动暂停计时不空弹提醒，回到工位后自动重置护眼计时（离座足够长时同步重置站立计时）。
+  - **休息结束轻提示音**：20 秒远眺看远处时结束后播放轻柔系统提示音，不必偷瞄屏幕倒计时；支持设置页试听。
+  - **完成站立自动重置眼休**：站立休息完成后一并重置眼睛计时，不再出现站立刚结束立刻补弹 20 秒眼休的情况；跳过站立不重置。
+- v0.2.0 界面翻新与瘦身：
+  - **菜单栏 Popover + 右键快捷菜单**：左键打开现代毛玻璃双计时卡片，一眼看清护眼/站立进度、今日数据与一键操作；右键保留极速菜单。彻底清理原先 48+ 项调试/压测/清单子菜单。
+  - **全新原生 `NavigationSplitView` 设置页**：所有修改即时生效（移除旧式「应用」按钮），新增 5 套主题实时缩略预览、可视化 7 天柱状图与 30 天悬停热力图，完整保留 `⌘C/⌘V/⌘A` 编辑快捷键。
+  - **毛玻璃呼吸感休息页、夜色每日总结卡与实时时钟打卡页**：柔和淡入淡出动画、环形倒计时进度、深呼吸光晕与主题统一配色按钮。
+- v0.2.0 工程与性能改进：
+  - 消除自动暂停时每秒写一次 `UserDefaults` 的磁盘写入（改为内存累计每 30 秒或状态切换时落盘），静态复用 `DateFormatter`。
+  - 修复全屏/演示检测把系统全局「自动隐藏程序坞」误判为演示模式的问题。
+  - 登录自启升级为 macOS 13+ 原生 `SMAppService` 并自动清理旧版 `LaunchAgents` plist。
+  - 清理 18 个冗余 readiness/自检脚本，新增 `scripts/test_core.sh` 核心单元测试。
+
+## 0.1.66 (已合入 0.2.0)
+
+- v0.1.66 修复站立休息结束后立刻补弹一次眼休：站立那 20 分钟里眼睛的倒计时并没有停，到点时被「同时只弹一个休息页」的规则挡掉，但 `eyeDueAt` 仍停在过去，站立一结束就立刻补弹 20 秒眼休。站立 20 分钟对眼睛 20 分 20 秒一轮，几乎每次站完都会撞上。现在站立休息完成后一并重置眼睛计时——人已经离开屏幕 20 分钟，眼睛也休息过了。跳过站立不重置。
+
+- v0.1.66 打卡提醒：提醒方式页新增「打卡提醒」开关和时间（默认 08:59），到点弹一块盖住整屏的提醒页，点「我打卡了」才消失。和休息页刻意分开——用独立窗口标识绕开休息状态机的孤儿窗口清理，层级比休息页高一档，开会/投屏时也照弹（漏打卡比尴尬贵）；当天错过则不补提醒，避免晚上开机还被提醒去打早上的卡。设置页「试一下」可立即预览，不占用当天名额。
+
+- v0.1.65 每日总结改用专属卡片窗口：到点不再只发一条和休息提醒长得差不多的通知，而是居中弹一张夜色小窗（🌙 今天过得怎么样 + 今天的护眼/起身/活动/跳过数据），按钮是「去写总结 / 稍后 30 分 / 今天算了」，没有倒计时、没有「跳过本次」，不占满屏也不遮挡工作，避免被当成休息提醒顺手划掉（「今天算了」刻意不绑 Esc，手滑不等于跳过）；设置页的「试一下」现在直接预览这张卡片（不占用当天名额），自动化新增 `songyixia://summary/card`。
+- v0.1.64 补齐标准编辑菜单：菜单栏 App 之前没有主菜单，设置页的输入框收不到 ⌘C/⌘V/⌘X/⌘A，现在补一份编辑/窗口菜单，链接和路径可以直接粘贴。
+- v0.1.64 每日总结提醒：提醒方式页新增「每日总结」开关、时间（默认 22:00）和「打开：」目标（链接 / App 名称或 Bundle ID / 文件路径），到点发带「现在总结 / 稍后 30 分钟」按钮的通知，点通知直接打开你写总结的地方；菜单新增「写今日总结」，自动化新增 `songyixia://summary`，目标同时进出备份 JSON。
+
+- v0.1.63 设置页视觉再设计：设置页在现有结构上继续降噪，降低浅色卡片阴影、主题洗色、工具条底色和像素/玩具图案强度，并把后续口径收成维护模式，不再扩展新主题或新页面。
+- v0.1.62 SwiftUI 双计时/休息窗基础：SwiftUI 草稿新增 `ReminderKind`、眼睛/站立独立休息状态、`standRestEndsAt`、站立立即开始、休息延长和普通休息窗非置顶策略；正式版仍由 AppKit 承载，不切换实现。
+- v0.1.61 发布硬化：新增只读 `scripts/release_hardening_readiness.sh --strict`，把 Developer ID、notarytool、公证、Gatekeeper、Sparkle 前置条件、手动 GitHub Release zip 更新口径和发布证据包 hook 串成低打扰检查链。
+- 路线图状态收口：v0.1.61-v0.1.63 完成后，后续只做现有问题修复、低打扰检查和必要发布维护，不再主动扩新功能范围。
+- v0.1.60 自动化抽样回归：新增只读 `scripts/automation_sampling_regression.sh --strict`，验证抽样回归菜单、URL、完整排查包、发布证据包 hook、路线图状态和文档记录，避免真实场景抽样链路后续退化。
+- 路线图状态顺延到 v0.1.61-v0.1.63：下一步变成发布硬化、SwiftUI 双计时/休息窗基础和设置页视觉再设计。
+- v0.1.59 SwiftUI parity foundation：SwiftUI 草稿改为读写正式版 per-key UserDefaults 合约，覆盖 28 个设置键、旧 `workMinutes`/`restSeconds` 迁移、设置壳和 10 秒调试输入；正式版继续由 Objective-C/AppKit 承载，不切换实现。
+- v0.1.59 设置页视觉继续收敛：浅色侧栏选中态改为轻主题 source list 洗色加左竖条，今日节奏摘要增高，右侧主卡片增高到 390px，概览双计时卡和胶囊工具条重新拉开。
+- 路线图状态顺延到 v0.1.60-v0.1.62：下一步变成自动化抽样回归、发布硬化和 SwiftUI 双计时/休息窗基础。
+- v0.1.58 设置页上提精修：右侧内容材质区、页面标题和主卡片整体上移增高，概览页状态带、双计时卡、信息带和工具条重新拉开，左侧品牌徽章增加窄宽度字标兜底，并同步更新静态视觉 QA 守卫。
+- v0.1.58 发布候选干跑：新增“复制发布候选干跑清单”和 `songyixia://diagnostics/release-candidate`，把 zip、sha256、Release Notes、发布证据包、已安装 App 诊断、manual GitHub Release 和 Developer ID/公证前置条件整理成低打扰 RC 清单，并新增只读 `scripts/release_candidate_dry_run.sh`。
+- v0.1.57 自动化真实场景抽样：新增“复制自动化真实场景抽样”和 `songyixia://diagnostics/automation-sampling`，把当前应用、当前日程、三类推荐模板、追加去重、策略优先级和诊断可读性整理成低打扰验收清单；设置页同时继续压轻侧栏和主卡片视觉。
+- v0.1.56 设置页截图级视觉 QA：设置页侧栏点击层换成不绘制的 `ERSettingsSidebarButtonCell`，继续压低主卡片、页面图标和概览块的洗色强度，并新增“复制设置页视觉 QA 清单”和 `songyixia://diagnostics/settings-visual-qa`，方便只看设置页截图、不跑全屏冒烟时逐项验收。
+- v0.1.55 路线图保鲜：README 的“下一批优先级”、App 内复制路线图和脚本版路线图状态同步到当前真实下一阶段，避免把已完成的 v0.1.45-v0.1.47 继续显示成待办。
+- v0.1.54 设置页原生分组精修：眼睛、站立、显示、自动化和统计页的表单行增加随主题变化的 inset grouped 底板和细边线，减少控件漂浮感，让设置页更接近 macOS 原生设置面板。
+- 发布证据包自包含：`capture_release_evidence.sh` 现在会把发布 zip 复制到证据目录，并在 manifest/checklist 记录 `evidenceArchive`，证据包离线也能直接校验 zip。
+- 路线图状态把发布留存从待办改为已捕获证据：当前版本会校验最新 `dist/release-evidence-*` 的 manifest、checklist、preflight、设置页视觉、自动化策略和安装诊断，P3 后续变成每次发版前复跑。
+- 路线图状态继续补强：`scripts/roadmap_status.sh` 现在会查找当前版本最新 `dist/release-evidence-*` 目录，并验证 manifest、checklist、preflight、设置页视觉、自动化策略和已安装 App 诊断都已留存成功。
+- v0.1.53 自动化设置页摘要化：高级策略行新增关键词覆盖摘要胶囊和“复制摘要”按钮，直接显示应用/日程策略数量，并可复制完整覆盖摘要，减少打开完整诊断的频率。
+- v0.1.52 设置页轻材质精修：右侧内容区新增 `contentMaterialView` 轻材质底层，默认背景提亮到 `0.984/0.985/0.988`，主卡片改为 90% 填充，页面图标、概览块和底部工具壳使用更轻的主题洗色，减少灰底白框和调试面板感。
+- v0.1.51 设置页继续精修：品牌徽章缩到 32px、节奏摘要收成 184x42 的内联状态，浅色侧栏选中态改用更接近 macOS source list 的系统蓝色选中行，主卡片扩到 664x346 并移除浅色阴影，概览状态带/计时卡/工具条继续降低边框和图案噪声。
 - v0.1.50 发布证据包 manifest：`scripts/capture_release_evidence.sh` 现在会额外生成 `manifest.json` 和 `evidence-checklist.md`，记录 zip、sha256、Release Notes、低打扰命令状态和失败数，方便发版后复查。
 - v0.1.49 设置页继续收敛：品牌徽章、节奏摘要、source list 行高和右侧标题区再缩小，主卡片增高到 340px 但边线/阴影继续降低，概览页增加状态胶囊、图标底座和更干净的时间输入。
 - 自动化关键词配置检查：新增 `scripts/automation_keyword_config_readiness.sh`，只读验证当前应用/当前日程追加、推荐模板、大小写去重、恢复默认和不覆盖已有配置，并接入 CI、preflight、路线图和发布证据包。
@@ -47,6 +96,95 @@
 - 设置页主卡片降低大面积主题图案干扰，像素/玩具风只保留轻量点缀，让设置项优先保持清爽、可读和可点击。
 - 自动化页新增策略结论，把当前最终动作、命中原因和建议下一步直接展示出来，减少“为什么这次只通知/自动暂停/正常弹窗”的猜测。
 - 自动化诊断和问题反馈包新增同一份策略结论，反馈时会直接带上 `section=automation-policy`。
+
+## 0.1.63
+
+- 设置页视觉在当前布局上做最后一轮收敛：浅色卡片阴影降到 0.003，概览洗色降到 0.022，工具条主题底降到 0.020，像素/玩具图案强度降到 0.009。
+- `settings_visual_readiness.sh --strict` 增加 v0.1.63 收口守卫，明确后续不再扩展新主题或新页面。
+- 路线图状态进入 maintenance-only：后续只做现有问题修复、低打扰检查和必要发布维护。
+
+## 0.1.62
+
+- SwiftUI 草稿新增 `ReminderKind`，休息 session 能区分眼睛和站立。
+- `TimerController` 改为维护 `eyeDueAt`、`standDueAt`、`eyeRestEndsAt`、`standRestEndsAt` 和 `activeRest`，能表达眼睛/站立独立 reschedule。
+- SwiftUI 休息窗默认使用普通窗口层级，只有 `restWindowTopmost` 开启时才使用强提醒层级。
+- `swiftui_migration_readiness.sh --strict` 增加 timers-rest-overlay foundation 检查；`docs/swiftui-migration-plan.json` 把该阶段标记为 foundation complete。
+
+## 0.1.61
+
+- 新增 `scripts/release_hardening_readiness.sh --strict`，只读检查 Developer ID 构建入口、notarytool dry-run、显式公证提交保护、Gatekeeper 口径、Sparkle 前置条件、手动 GitHub Release zip 更新链路、CI 和发布证据包 hook。
+- 发布证据包采集与发布证据就绪检查接入 `release_hardening_readiness`。
+- 发布前检查会低打扰验证发布硬化链路，仍不会提交公证、启用 Sparkle、启动 App 或运行全屏冒烟测试。
+
+## 0.1.60
+
+- 菜单栏排查中心已有“复制自动化抽样回归清单”，外部自动化已有 `songyixia://diagnostics/automation-sampling-regression`，完整排查包会带 `section=automation-sampling-regression`。
+- 新增 `scripts/automation_sampling_regression.sh --strict`，只读验证抽样回归文本、URL alias、完整排查包 section、自动化诊断链接、原始抽样覆盖、发布证据包 hook、路线图状态和 README/CHANGELOG 记录。
+- 发布证据包采集与发布证据就绪检查接入 `automation_sampling_regression`，后续发版留证据时能确认 v0.1.60 自动化抽样回归没有漏项。
+- 路线图状态更新为下一阶段：P1 发布硬化、P2 SwiftUI 双计时/休息窗基础、P3 设置页视觉再设计。
+
+## 0.1.59
+
+- SwiftUI 草稿改为读写正式版 per-key UserDefaults 合约，覆盖 28 个设置键、默认值注册、旧 `workMinutes`/`restSeconds` 迁移和 10 秒调试输入。
+- 新增 SwiftUI 设置壳基础，包含概览、眼睛、站立、显示、自动化和统计页面占位；正式版仍由 Objective-C/AppKit 承载，不切换实现。
+- `settings_contract_readiness.sh --strict` 现在以 `ready for migration tests` 标记合约基础完成；`swiftui_parity_plan.sh --strict` 的下一阶段推进到 `timers-rest-overlay`。
+- 设置页视觉继续收敛：浅色侧栏选中态改为轻主题 source list 洗色加左竖条，今日节奏摘要增高，右侧主卡片增高到 390px，概览双计时卡和胶囊工具条重新拉开。
+- 路线图状态更新为下一阶段：P1 自动化抽样回归、P2 发布硬化、P3 SwiftUI 双计时/休息窗基础。
+
+## 0.1.58
+
+- 设置页继续收敛：内容区和主卡片上移增高，概览页状态带、双计时卡、信息带和工具条重新拉开，减少顶部空白、底部拥挤和旧式灰色按钮感。
+- 侧栏品牌徽章新增窄宽度字标兜底，设置页视觉 QA、发布前检查和路线图状态同步更新到新的布局守卫。
+- 菜单栏排查中心新增“复制发布候选干跑清单”，外部自动化新增 `songyixia://diagnostics/release-candidate`，完整排查包会带 `section=release-candidate-dry-run`。
+- RC 清单覆盖 `preflight_release.sh`、`release_readiness.sh --strict`、`auto_update_readiness.sh --strict`、`release_evidence_readiness.sh --strict`、`capture_release_evidence.sh`、已安装 App 诊断、Gatekeeper/ad-hoc 说明和 GitHub Release 人工上传项。
+- 新增 `scripts/release_candidate_dry_run.sh`，并接入 preflight、发布证据包、路线图状态和发布证据就绪检查。
+- 路线图状态更新为下一阶段：P1 SwiftUI parity foundation、P2 自动化抽样回归、P3 发布硬化。
+
+## 0.1.57
+
+- 菜单栏排查中心新增“复制自动化真实场景抽样”，外部自动化新增 `songyixia://diagnostics/automation-sampling`，完整排查包会带 `section=automation-sampling`。
+- 抽样清单覆盖当前应用、当前日程、会议协作/视频游戏/录制面试推荐模板、追加去重、不覆盖已有配置、优先级和诊断可读性。
+- 新增 `scripts/automation_sampling_readiness.sh`，并接入 preflight、发布证据包、路线图状态和发布证据就绪检查。
+- 设置页继续视觉降噪：侧栏摘要、导航行、右侧主卡片、页面图标和概览块进一步变轻。
+- 路线图状态更新为下一阶段：P1 发布候选干跑、P2 SwiftUI parity foundation、P3 自动化抽样回归。
+
+## 0.1.56
+
+- 设置页侧栏按钮新增不绘制 cell，阻止透明点击层在 hover/highlight 时露出灰色按钮感。
+- 主卡片、页面图标徽章、概览块和 grouped list 的浅色填充进一步降低，减少灰底白框和调试面板感。
+- 菜单栏排查中心新增“复制设置页视觉 QA 清单”，外部自动化新增 `songyixia://diagnostics/settings-visual-qa`，完整排查包也会带 `section=settings-visual-qa`。
+- 路线图状态更新为下一阶段：P1 自动化真实场景抽样、P2 发布候选干跑、P3 SwiftUI parity foundation。
+
+## 0.1.55
+
+- README 下一批优先级更新为 v0.1.56 设置页截图级视觉 QA、v0.1.57 自动化真实场景抽样和 v0.1.58 发布候选干跑。
+- App 内复制路线图的 `nextActionPlan` 同步到当前下一阶段，不再把已完成事项当作待办。
+- `scripts/roadmap_status.sh` 和发布前检查新增路线图保鲜守卫。
+
+## 0.1.54
+
+- 设置页表单行新增主题化 inset grouped 底板，眼睛、站立、显示、自动化和统计页的控件区更像 macOS 原生分组列表。
+- 设置页视觉就绪检查、发布前检查和路线图状态同步增加原生分组底板守卫。
+- 发布证据包会把 zip 复制进证据目录，并用 `evidenceArchive` 记录这份自包含归档。
+- 路线图状态把 P3 发布留存标记为当前版本已捕获，后续发版前继续复跑证据包脚本即可。
+
+## 0.1.53
+
+- 自动化设置页“高级策略”行新增关键词覆盖摘要，直接展示应用只通知/自动暂停/不处理和日程只通知/自动暂停的数量。
+- 新增“复制摘要”按钮，可从设置页复制策略关键词覆盖摘要、优先级和示例词，不必打开完整自动化诊断。
+- 自动化策略、关键词配置、视觉、发布前检查和路线图状态同步增加摘要入口守卫。
+
+## 0.1.52
+
+- 设置页右侧内容区增加轻材质背景层，设置窗口默认态更接近 macOS 原生设置面板，而不是灰底上叠白色卡片。
+- 浅色主题下主卡片、页面图标徽章、概览状态块和工具条底色改为更轻的主题洗色，保留层次但降低灰框感。
+- 设置页视觉就绪检查、发布前检查和路线图状态同步更新到 v0.1.52 守卫。
+
+## 0.1.51
+
+- 设置页浅色侧栏选中态改用 `selectedContentBackgroundColor`，文字和图标统一白色，更接近 macOS source list 的原生状态。
+- 设置页品牌徽章、节奏摘要、右侧标题徽章和概览状态块继续收紧，浅色主卡片初始阴影降到 `0`，像素/玩具图案强度继续降低。
+- 设置页视觉就绪检查、发布前检查和路线图状态同步更新到新一轮视觉守卫。
 
 ## 0.1.50
 

@@ -29,7 +29,7 @@ if [[ -z "$ARCHIVE_PATH" ]]; then
 fi
 
 if [[ -z "$ARCHIVE_PATH" || ! -s "$ARCHIVE_PATH" ]]; then
-  echo "generate_release_notes: release zip missing; run scripts/preflight_release.sh first" >&2
+  echo "generate_release_notes: release zip missing; run scripts/package_app.sh first" >&2
   exit 1
 fi
 
@@ -86,7 +86,7 @@ ${MAIN_CHANGES}
 
 ## 反馈
 
-遇到卡住、置顶、计时、外接屏或更新问题时，先在菜单栏「排查中心」复制问题反馈包，再打开 GitHub Issue：
+遇到卡住、置顶、计时、外接屏或更新问题时，先在设置页「休息统计 -> 复制精简诊断」复制诊断信息，再打开 GitHub Issue：
 
 https://github.com/passionate11/-/issues/new
 NOTES

@@ -8,7 +8,7 @@ on:
 
 jobs:
   macos-build:
-    name: Build macOS app
+    name: Build & Test macOS app
     runs-on: macos-latest
     steps:
       - name: Checkout
@@ -16,29 +16,17 @@ jobs:
 
       - name: Check shell scripts
         run: |
-          bash -n scripts/automation_keyword_config_readiness.sh
-          bash -n scripts/automation_policy_readiness.sh
-          bash -n scripts/build_app.sh
-          bash -n scripts/capture_release_evidence.sh
-          bash -n scripts/diagnose_app.sh
-          bash -n scripts/auto_update_readiness.sh
-          bash -n scripts/generate_release_notes.sh
-          bash -n scripts/generate_icon.sh
-          bash -n scripts/install_app.sh
-          bash -n scripts/notarize_release.sh
-          bash -n scripts/package_app.sh
-          bash -n scripts/preflight_release.sh
-          bash -n scripts/release_readiness.sh
-          bash -n scripts/release_evidence_readiness.sh
-          bash -n scripts/roadmap_status.sh
-          bash -n scripts/settings_contract_readiness.sh
-          bash -n scripts/settings_visual_readiness.sh
-          bash -n scripts/smoke_test.sh
-          bash -n scripts/swiftui_migration_readiness.sh
-          bash -n scripts/swiftui_parity_plan.sh
+          for f in scripts/*.sh; do
+            bash -n "$f"
+          done
 
-      - name: Release preflight
-        run: scripts/preflight_release.sh
+      - name: Run core unit tests
+        run: scripts/test_core.sh
+
+      - name: Build and package app
+        run: |
+          scripts/package_app.sh
+          scripts/generate_release_notes.sh
 
       - name: Upload app artifact
         uses: actions/upload-artifact@v4

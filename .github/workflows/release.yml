@@ -19,28 +19,18 @@ jobs:
       - name: Verify tag version
         id: version
         run: |
-          version="$(cat VERSION)"
+          version="$(tr -d '[:space:]' < VERSION)"
           tag="${GITHUB_REF_NAME#v}"
           test "$tag" = "$version"
           echo "version=$version" >> "$GITHUB_OUTPUT"
 
-      - name: Release preflight
-        run: scripts/preflight_release.sh
+      - name: Run core unit tests
+        run: scripts/test_core.sh
 
-      - name: Release readiness
-        run: APP_TARGET=outputs/EyeRest.app scripts/release_readiness.sh --strict
-
-      - name: Notarization readiness
-        run: scripts/notarize_release.sh
-
-      - name: Auto update readiness
-        run: APP_TARGET=outputs/EyeRest.app scripts/auto_update_readiness.sh --strict
-
-      - name: Release evidence readiness
-        run: scripts/release_evidence_readiness.sh --strict
-
-      - name: Generate release notes
-        run: scripts/generate_release_notes.sh
+      - name: Build, package, and generate release notes
+        run: |
+          scripts/package_app.sh
+          scripts/generate_release_notes.sh
 
       - name: Publish GitHub release
         uses: softprops/action-gh-release@v2
